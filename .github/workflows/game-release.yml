@@ -124,6 +124,31 @@ jobs:
             echo "CRAZYGAMES_TOKEN not set, skipping CrazyGames CLI upload."
           fi
 
+      - name: Publish to artifact.cafe (if ARTIFACT_CAFE_API_KEY is set)
+        env:
+          ARTIFACT_CAFE_API_KEY: ${{ secrets.ARTIFACT_CAFE_API_KEY }}
+          ARTIFACT_CAFE_ARTIFACT_ID: ${{ vars.ARTIFACT_CAFE_ARTIFACT_ID || 'art_ef9yd6kxovlo22c5g197' }}
+        run: |
+          if [ -n "$ARTIFACT_CAFE_API_KEY" ]; then
+            rm -rf dist-artifact-cafe
+            cp -r dist dist-artifact-cafe
+            rm -rf dist-artifact-cafe/assets/aistudio
+            npx --yes artifact-cafe@latest publish \
+              --artifact "$ARTIFACT_CAFE_ARTIFACT_ID" \
+              --title "World of Dungeons: Forever Clicker" \
+              --no-open \
+              --json \
+              dist-artifact-cafe > artifact-cafe-result.json
+            REVIEW_URL=$(node -e "const fs=require('fs');const r=JSON.parse(fs.readFileSync('artifact-cafe-result.json','utf8'));console.log(r.url||'');")
+            if [ -n "$REVIEW_URL" ]; then
+              echo "### artifact.cafe Preview Published" >> "$GITHUB_STEP_SUMMARY"
+              echo "Review URL: $REVIEW_URL (Artifact: \`$ARTIFACT_CAFE_ARTIFACT_ID\`)" >> "$GITHUB_STEP_SUMMARY"
+            fi
+            rm -rf dist-artifact-cafe artifact-cafe-result.json
+          else
+            echo "ARTIFACT_CAFE_API_KEY not set, skipping artifact.cafe publish."
+          fi
+
   deploy-pages:
     needs: build
     if: needs.build.outputs.pages_enabled == 'true'
